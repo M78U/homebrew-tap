@@ -8,9 +8,9 @@ class TrustRegistry < Formula
   desc "Independent PKI certificate research and trust registry toolkit"
   homepage "https://trust.m78u.com/"
   url "https://github.com/M78U/trust-registry.git",
-      tag: "v0.2.0-preview.1",
-      revision: "45cc3aad74d93ade0fbfde44996e5f44739deb6d"
-  version "0.2.0-preview.1"
+      tag: "v0.2.0-preview.2",
+      revision: "cb8336d9ce1bd8909c3875a505e18570333bea9e"
+  version "0.2.0-preview.2"
   license all_of: ["MIT", "Apache-2.0", "BSD-3-Clause"]
 
   depends_on "go@1.26" => :build
@@ -88,6 +88,7 @@ class TrustRegistry < Formula
     settings = info.fetch("Settings").to_h { |entry| [entry.fetch("Key"), entry.fetch("Value")] }
     odie "Unexpected binary target or CGO configuration" unless
       settings.values_at("GOOS", "GOARCH", "CGO_ENABLED") == ["darwin", arch, "0"]
+    odie "Maintainer build tags must not be present in consumer package" if settings.key?("-tags") && !settings.fetch("-tags").empty?
     deps = info.fetch("Deps")
     odie "Unexpected binary dependencies" unless deps.length == expected.length &&
       deps.all? { |dep| !dep["Replace"] } &&
@@ -176,6 +177,10 @@ class TrustRegistry < Formula
     assert_equal 0, coverage.fetch("counts").fetch("matchingInventoryRows")
     assert_equal 0, coverage.fetch("inventory").fetch("certificates")
     refute coverage.key?("archiveCoverage")
+    monitor = shell_output("#{(bin/\"trust-registry\").to_s.shellescape} sources monitor-list 2>&1", 1)
+    assert_match "source-built maintainer CLI", monitor
+    refute_predicate bin/"trust-maintainer", :exist?
+    refute_predicate pkgshare/"scripts", :exist?
     assert_predicate pkgshare/"LICENSE", :file?
     assert_predicate pkgshare/"THIRD-PARTY-NOTICES.md", :file?
     assert_predicate pkgshare/"reviewed-notices/go-toolchain/LICENSE", :file?
